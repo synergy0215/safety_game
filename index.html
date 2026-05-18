@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚨 화재 탈출 미션: 상황판단 시뮬레이터 (확장판)</title>
+    <style>
+        :root {
+            --bg-dark: #121214;
+            --card-bg: rgba(30, 30, 35, 0.95);
+            --primary-red: #ff4d4d;
+            --accent-orange: #ff9f43;
+            --success-green: #2ecc71;
+            --text-main: #ffffff;
+            --text-sub: #b3b3b6;
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        .background-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #2c1a1a 0%, #0c0c0e 100%);
+            z-index: -1;
+        }
+
+        #game-wrapper {
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; padding: 20px; box-sizing: border-box;
+        }
+
+        #game-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            width: 100%; max-width: 650px;
+            padding: 40px; border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            box-sizing: border-box;
+            transition: all 0.4s ease;
+        }
+
+        .badge {
+            display: inline-block; background: var(--primary-red);
+            color: white; padding: 6px 14px; border-radius: 50px;
+            font-size: 0.8rem; font-weight: 800; margin-bottom: 20px;
+            letter-spacing: 1px; box-shadow: 0 4px 12px rgba(255, 77, 77, 0.3);
+        }
+
+        h2 { margin: 0 0 20px 0; font-size: 1.5rem; color: #fff; word-break: keep-all; }
+        .situation-text { font-size: 1.1rem; line-height: 1.7; color: var(--text-sub); margin-bottom: 30px; word-break: keep-all; }
+
+        .btn-grid { display: flex; flex-direction: column; gap: 12px; }
+        
+        button {
+            background: rgba(255, 255, 255, 0.05); color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 18px 22px; font-size: 1rem; border-radius: 14px;
+            cursor: pointer; transition: all 0.2s ease; text-align: left;
+            font-weight: 500; line-height: 1.4;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: var(--accent-orange);
+            transform: translateY(-2px);
+        }
+
+        .menu-btn {
+            background: linear-gradient(135deg, #2c2c35 0%, #1e1e24 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            text-align: center; font-weight: 600;
+        }
+        .menu-btn:hover {
+            border-color: var(--primary-red);
+            background: linear-gradient(135deg, #3a2a2a 0%, #251a1a 100%);
+        }
+
+        .status-title { font-size: 1.8rem; font-weight: 800; display: block; margin-bottom: 15px; }
+        .feedback-text { font-size: 1.1rem; line-height: 1.6; color: #fff; margin-bottom: 30px; }
+        .state-success { border: 2px solid var(--success-green); }
+        .state-fail { border: 2px solid var(--primary-red); }
+        .action-btn { text-align: center; background: var(--accent-orange); color: #000; font-weight: 700; border: none; }
+        .action-btn:hover { background: #fff; color: #000; }
+    </style>
+</head>
+<body>
+
+<div class="background-overlay"></div>
+<div id="game-wrapper">
+    <div id="game-container">
+        <div id="game-content"></div>
+    </div>
+</div>
+
+<script>
+    const container = document.getElementById('game-container');
+    const contentArea = document.getElementById('game-content');
+
+    let currentMission = null;
+    let currentStep = 0;
+
+    const missions = {
+        1: {
+            title: "🔥 미션 1. 밤중 아파트 화재 (총 6단계)",
+            situation: "밤 11시, 집에서 자고 있는데 화재경보기가 요란하게 울린다. 복도 쪽에서 퀴퀴한 탄 냄새가 나기 시작했다. 나는 아파트 10층에 살고 있다.",
+            steps: [
+                {
+                    text: "[1단계] 눈을 뜨자마자 당황스러운 상황, 첫 행동은?",
+                    options: [
+                        { text: "1⃣ 바로 엘리베이터 앞으로 뛰어간다", isCorrect: false, feedback: "화재 시 엘리베이터는 정전으로 멈춰 가 가 장 위험한 곳입니다! 침착하게 상태를 먼저 파악해야 합니다." },
+                        { text: "2⃣ 현관문 손잡이를 손등으로 만져 열기를 확인한다", isCorrect: true, feedback: "훌륭합니다! 문밖의 불길 유무를 알기 위해 손잡이의 온도를 체크하는 것이 기본입니다." }
+                    ]
+                },
+                {
+                    text: "[2단계] 다행히 손잡이가 뜨겁지 않다. 문을 열기 전 준비할 것은?",
+                    options: [
+                        { text: "1⃣ 스마트폰을 챙기고 물을 적신 옷이나 수건으로 코와 입을 막는다", isCorrect: true, feedback: "정답입니다! 유독가스 한 모금만으로도 기절할 수 있으므로 호흡기 보호가 최우선입니다." },
+                        { text: "2⃣ 지갑과 아끼는 물건들을 가방에 챙겨 넣는다", isCorrect: false, feedback: "물건을 챙기는 몇 초 차이로 생사를 가르는 골든타임을 놓칠 수 있습니다. 몸만 피해야 합니다." }
+                    ]
+                },
+                {
+                    text: "[3단계] 현관문을 아주 조금만 열어 복도를 확인하니 검은 연기가 옅게 깔리고 있다.",
+                    options: [
+                        { text: "1⃣ 계단으로 대피하기 위해 밖으로 나간 후 현관문을 활짝 열어둔다", isCorrect: false, feedback: "현관문을 열어두면 집 안으로 산소가 공급되거나 연기가 빨려 들어가 불길이 더 번집니다. 문은 닫아야 합니다." },
+                        { text: "2⃣ 계단 대피를 위해 나간 후 현관문을 꼭 닫아둔다", isCorrect: true, feedback: "그렇습니다! 이웃과 내 집의 안전을 위해 연기 확산을 막는 문 닫기는 필수입니다." }
+                    ]
+                },
+                {
+                    text: "[4단계] 비상구 계단실로 도달했다. 위층과 아래층 모두 유독가스가 섞인 연기가 차오르고 있다. 어떻게 이동할까?",
+                    options: [
+                        { text: "1⃣ 연기는 위로 올라가므로 허리를 깊숙이 숙이고 아래층으로 내려간다", isCorrect: true, feedback: "빙고! 연기는 위로 솟구치므로 바닥에서 30cm 이내의 맑은 공기층을 따라 낮은 자세로 가야 합니다." },
+                        { text: "2⃣ 빨리 벗어나기 위해 똑바로 서서 숨을 참으며 뛰어 내려간다", isCorrect: false, feedback: "서서 이동하면 유독가스 밀도가 높은 구역을 그대로 지나게 되어 쉽게 질식합니다." }
+                    ]
+                },
+                {
+                    text: "[5단계] 5층 계단까지 내려왔는데 아래쪽에서 엄청난 열기와 불길이 올라와 더 이상 내려갈 수 없다!",
+                    options: [
+                        { text: "1⃣ 열기를 참고 억지로 불길을 뚫고 지상으로 달린다", isCorrect: false, feedback: "화재 불길의 복사열과 연기는 인간이 맨몸으로 버틸 수 없습니다. 즉시 사망에 이를 수 있습니다." },
+                        { text: "2⃣ 방향을 돌려 옥상으로 대피하거나 가까운 층의 대피 공간을 찾는다", isCorrect: true, feedback: "현명합니다! 아래층 대피로가 막혔다면 상층부 옥상이나 인근 대피 구역으로 우회해야 합니다." }
+                    ]
+                },
+                {
+                    text: "[6단계] 옥상 문을 열고 탈출하는 데 성공했다! 소방대의 유도 소리가 들린다.",
+                    options: [
+                        { text: "1⃣ 안심하고 어두운 구석에 가만히 앉아 숨어 있는다", isCorrect: false, feedback: "구조대가 어둠 속에서 요구조자를 발견하기 어렵습니다. 적극적으로 신호를 보내야 합니다." },
+                        { text: "2⃣ 바람을 등지고 서서 스마트폰 플래시나 옷을 흔들어 위치를 적극 알린다", isCorrect: true, feedback: "축하합니다! 무사히 구조대원에게 발견되어 안전하게 아파트 화재에서 생존했습니다!" }
+                    ]
+                }
+            ]
+        },
+        2: {
+            title: "🔥 미션 2. 학교 화재 상황 (총 5단계)",
+            situation: "평화로운 오후, 과학실 수업 중 갑자기 교실 뒤쪽 콘센트에서 스파크와 함께 시커먼 불꽃과 연기가 발생했다.",
+            steps: [
+                {
+                    text: "[1단계] 교실 안이 웅성거리며 혼란스럽다. 첫 행동은?",
+                    options: [
+                        { text: "1⃣ 깜짝 놀라 교문 밖까지 소리를 지르며 혼자 먼저 뛰어 나간다", isCorrect: false, feedback: "화재 시 무단 이탈과 돌발 행동은 통로 정체와 대형 패닉을 유발합니다." },
+                        { text: "2⃣ 선생님의 지시와 안내 멘트에 집중하며 대피 행렬을 준비한다", isCorrect: true, feedback: "안전합니다! 학교 화재는 안내자와 유도 요원의 지시에 따르는 것이 가장 신속하고 정확합니다." }
+                    ]
+                },
+                {
+                    text: "[2단계] 복도로 이동하라는 지시가 내려졌다. 문을 나서는 순간 연기가 밀려온다.",
+                    options: [
+                        { text: "1⃣ 주변에 물이 없으니 옷소매나 입고 있는 체육복 등으로 코와 입을 감싼다", isCorrect: true, feedback: "정답! 마른 천이라도 여러 겹 겹쳐 코와 입을 막으면 유독 유해 물질의 흡입을 크게 줄여줍니다." },
+                        { text: "2⃣ 연기가 들어오지 못하게 교실 문을 안에서 잠그고 버틴다", isCorrect: false, feedback: "교실 내부에 고립되면 화재가 확산될 때 더 큰 위험에 빠집니다. 대피로가 있다면 대피해야 합니다." }
+                    ]
+                },
+                {
+                    text: "[3단계] 복도와 계단실은 대피하려는 학생들로 가득 차 매우 번잡하다.",
+                    options: [
+                        { text: "1⃣ 늦어지면 위험하니 앞 친구를 밀치며 빠르게 전진한다", isCorrect: false, feedback: "계단에서 밀치면 도미노처럼 넘어져 다수가 다치는 압사 사고가 발생합니다." },
+                        { text: "2⃣ 앞 사람과의 거리를 유지하며 유도선에 따라 차례대로 한 줄로 내려간다", isCorrect: true, feedback: "좋습니다! 차분하게 질서를 유지하는 것이 모두가 사는 골든타임을 확보하는 길입니다." }
+                    ]
+                },
+                {
+                    text: "[4단계] 본관 건물을 거의 다 빠져나왔다. 이제 어디로 향해야 안전할까?",
+                    options: [
+                        { text: "1⃣ 운동장 등 건물과 멀리 떨어진 넓은 개방된 공간으로 이동한다", isCorrect: true, feedback: "딩동댕! 낙하물이나 외벽 폭발 위험이 없는 운동장이 학교 내 최종 안전지대입니다." },
+                        { text: "2⃣ 일단 화재 현장이 안 보이는 체육관이나 매점 안으로 들어간다", isCorrect: false, feedback: "다른 밀폐 건물로 들어갔다가 불길이 가로막히면 2차 고립이 발생할 위험이 있습니다." }
+                    ]
+                },
+                {
+                    text: "[5단계] 운동장에 안전하게 도착했다. 인원 점검이 시작되는데 내 짝꿍이 보이지 않는다.",
+                    options: [
+                        { text: "1⃣ 짝꿍을 구하기 위해 불이 나고 있는 본관 건물로 다시 뛰어 들어간다", isCorrect: false, feedback: "영웅 심리로 다시 들어가는 행동은 절대 금물입니다. 또 다른 희생자를 낳을 뿐입니다." },
+                        { text: "2⃣ 주변에 계신 선생님이나 소방관에게 짝꿍이 보이지 않는다는 사실을 즉시 알린다", isCorrect: true, feedback: "축하합니다! 소방관에게 정확한 정보를 제공하여 친구도 무사히 구조되었고, 미션을 완벽히 클리어했습니다!" }
+                    ]
+                }
+            ]
+        },
+        3: {
+            title: "🔥 미션 3. PC방 화재 (총 6단계)",
+            situation: "지하 PC방에서 친구와 게임을 하던 중 갑자기 펑 소리와 함께 정전이 되며 사방이 암흑으로 변했다. 매캐한 탄 냄새가 진동한다.",
+            steps: [
+                {
+                    text: "[1단계] 사방이 컴컴해 아무것도 보이지 않는다. 어떻게 대처할까?",
+                    options: [
+                        { text: "1⃣ 휴대폰 손전등(플래시)을 켜 바닥과 주변 시야를 확보한다", isCorrect: true, feedback: "완벽합니다! 암흑 상황에서는 시야 확보가 최우선이며, 휴대폰이 최고의 비상 랜턴이 됩니다." },
+                        { text: "2⃣ 더 늦기 전에 감각만 믿고 출입구 방향으로 전속력으로 달린다", isCorrect: false, feedback: "PC방의 수많은 의자와 컴퓨터 선에 걸려 넘어져 크게 다치거나 밟힐 위험이 큽니다." }
+                    ]
+                },
+                {
+                    text: "[2단계] 빛을 비추어 보니 출입구 쪽 계단 방면에서 이미 연기가 쏟아져 내려오고 있다.",
+                    options: [
+                        { text: "1⃣ 연기를 헤치고 주 출입구 계단 위로 강행 돌파한다", isCorrect: false, feedback: "지하 화재 시 계단은 유독가스가 배출되는 통로(굴뚝)이므로 올라가다 질식사할 위험이 매우 높습니다." },
+                        { text: "2⃣ 녹색 비상구 유도등을 찾아 유도등이 가리키는 비상 탈출구로 향한다", isCorrect: true, feedback: "정답! 주 출입구가 막혔을 때는 매장에 숨겨진 또 다른 생명줄인 비상구 유도등을 따라가야 합니다." }
+                    ]
+                },
+                {
+                    text: "[3단계] 비상구 문을 열고 나가니 좁은 통로다. 연기가 점점 낮게 깔리고 있다.",
+                    options: [
+                        { text: "1⃣ 한쪽 손으로 벽을 짚고 한 방향으로만 전진한다", isCorrect: true, feedback: "맞습니다! 시야가 제한될 땐 벽을 짚어야 길을 잃거나 막다른 길에 갇히지 않고 출구를 찾을 수 있습니다." },
+                        { text: "2⃣ 양손을 마구 흔들며 지그재그로 빠르게 이동한다", isCorrect: false, feedback: "방향 감각을 잃고 벽에 부딪혀 부상을 입거나 조난당하기 쉽습니다." }
+                    ]
+                },
+                {
+                    text: "[4단계] 같이 오던 친구가 공포감에 질려 다리가 풀려 주저앉아 울고 있다. 내버려 두고 가야 할까?",
+                    options: [
+                        { text: "1⃣ 내 목숨이 더 소중하므로 뒤도 돌아보지 않고 버리고 혼자 간다", isCorrect: false, feedback: "위기 상황이라도 동료를 내버려 두면 영원한 마음의 상처와 인명 피해로 이어집니다. 함께 가야 합니다." },
+                        { text: "2⃣ 친구의 팔을 붙잡고 가볍게 뺨을 쳐 정신을 차리게 한 뒤 함께 부축하며 이동한다", isCorrect: true, feedback: "멋집니다! 의지할 동료가 있으면 생존율이 올라갑니다. 서로 힘을 합쳐 전진합시다." }
+                    ]
+                },
+                {
+                    text: "[5단계] 드디어 지상으로 통하는 철문 앞에 도착했다. 문손잡이를 만져보니 차갑다. 문을 열기 전 주의할 점은?",
+                    options: [
+                        { text: "1⃣ 문을 확 열어젖히며 밀고 나간다", isCorrect: false, feedback: "문밖의 상황(역류 현상 등)을 모른 채 갑자기 문을 크게 열면 위험한 폭발이나 불길이 덮칠 수 있습니다." },
+                        { text: "2⃣ 몸으로 문을 살짝 지탱하면서 틈새만 조금 열어 바깥 상황을 살핀다", isCorrect: true, feedback: "날카로운 판단입니다! 폭발이나 연기의 갑작스러운 급습을 막기 위해 방어 자세로 열어야 합니다." }
+                    ]
+                },
+                {
+                    text: "[6단계] 문밖은 안전한 지상 인도였다. 탈출에 성공했다! 이후 조치는?",
+                    options: [
+                        { text: "1⃣ 구경꾼들 사이에 섞여 불 구경을 하다가 슬그머니 집으로 간다", isCorrect: false, feedback: "안에 갇힌 사람이 있는지 소방관이 확인할 때 본인의 생존 여부가 확인 안 되면 구조대에 혼선이 생깁니다." },
+                        { text: "2⃣ 탈출 직후 소방대원에게 지하 PC방에서 나왔음을 알리고 안에 남은 사람이 있는지 진술한다", isCorrect: true, feedback: "축하합니다! 완벽한 시민 의식으로 자신과 친구를 구하고 추가 인명 피해까지 막아내며 탈출 성공!" }
+                    ]
+                }
+            ]
+        },
+        4: {
+            title: "🔥 미션 4. 주방 화재 (총 5단계)",
+            situation: "엄마가 잠시 슈퍼에 가신 사이, 주방 인덕션 위의 프라이팬 기름에서 파지직 소리와 함께 불길이 솟구쳐 오르기 시작했다.",
+            steps: [
+                {
+                    text: "[1단계] 프라이팬 불길이 싱크대 위 상부장까지 닿으려 한다. 어떻게 할까?",
+                    options: [
+                        { text: "1⃣ 싱크대 수돗물을 바가지로 떠서 기름 불길에 확 뿌린다", isCorrect: false, feedback: "절대 금물! 식용유 화재에 물을 뿌리면 물이 기화하면서 뜨거운 기름을 사방으로 폭발시키며 불이 집 전체로 번집니다." },
+                        { text: "2⃣ 가스/인덕션 전원을 즉시 차단하고 주변에 '불이야!'라고 크게 소리친다", isCorrect: true, feedback: "정답! 화원의 근원을 차단하고 주변에 위험 상황을 전파하는 것이 최우선 행동 수칙입니다." }
+                    ]
+                },
+                {
+                    text: "[2단계] 연료 공급은 끊었지만, 프라이팬 자체의 기름 불길은 잡히지 않고 계속 활활 타오른다.",
+                    options: [
+                        { text: "1⃣ 주방에 비치된 주방용 소화기(K급 소화기)나 대형 젖은 수건을 가져와 프라이팬 전체를 덮는다", isCorrect: true, feedback: "완벽합니다! 식용유 화재는 산소를 차단(질식 소화)하거나 유막을 형성하는 K급 소화기가 정답입니다." },
+                        { text: "2⃣ 일반 분말 소화기를 불길 정면에 아주 가까이 대고 강하게 분사한다", isCorrect: false, feedback: "일반 소화기의 강한 가스 압력 때문에 프라이팬의 불타는 기름이 주변으로 튀어 화재가 확대될 수 있습니다." }
+                    ]
+                },
+                {
+                    text: "[3단계] 초기 진압을 시도하려 했으나 불길이 이미 가스레인지 주변 후드까지 옮겨붙어 벽면 전체가 타고 있다! 내 능력 밖이다.",
+                    options: [
+                        { text: "1⃣ 끝까지 소화기를 뿌리며 주방 안에서 불과 싸운다", isCorrect: false, feedback: "초기 진압 골든타임은 불길이 천장이나 벽면으로 번지기 전까지입니다. 이미 번졌다면 즉시 대피해야 합니다." },
+                        { text: "2⃣ 미련 없이 진압을 포기하고 현관문을 통해 집 밖으로 대피를 시작한다", isCorrect: true, feedback: "옳은 판단입니다. 목숨보다 소중한 것은 없습니다. 진압 불가 시 신속 대피가 진리입니다." }
+                    ]
+                },
+                {
+                    text: "[4단계] 대피하면서 집 밖으로 나왔다. 복도에 설치된 비상벨(발신기)을 발견했다.",
+                    options: [
+                        { text: "1⃣ 아파트 주민 전체가 알 수 있도록 비상벨 버튼을 힘차게 누른다", isCorrect: true, feedback: "훌륭합니다! 내가 대피하는 것뿐 아니라 이웃 주민들의 생명도 구하기 위해 소방 설비를 적극 활용해야 합니다." },
+                        { text: "2⃣ 오작동일지 모르니 건드리지 않고 그냥 계단으로 뛰어 내려간다", isCorrect: false, feedback: "화재를 인지했다면 이웃에게 알리는 소방 발신기를 누르는 것이 의무이자 가장 빠른 전파 방법입니다." }
+                    ]
+                },
+                {
+                    text: "[5단계] 안전한 아파트 지상 주차장으로 대피를 완료했다. 마지막으로 할 일은?",
+                    options: [
+                        { text: "1⃣ 119에 전화하여 화재가 발생한 정확한 아파트 이름, 동, 호수를 차분하게 설명한다", isCorrect: true, feedback: "축하합니다! 완벽한 대처 시나리오를 이행하셨습니다. 소방차가 신속히 도착해 피해를 최소화했습니다." },
+                        { text: "2⃣ 이미 비상벨이 울렸으니 소방서에서 알아서 올 거라 믿고 스마트폰으로 불타는 아파트를 촬영해 SNS에 올린다", isCorrect: false, feedback: "자동 신고 시스템이 있더라도 정확한 층수와 상세 정보는 유선 신고를 통해 접수되어야 소방대의 출동 효율이 극대화됩니다." }
+                    ]
+                }
+            ]
+        },
+        5: {
+            title: "🔥 미션 5. 대피 불가능 상황 (총 7단계)",
+            situation: "자고 일어났더니 이미 거실 전체에 연기가 가득하고, 현관문 손잡이를 만져보니 살이 델 것처럼 뜨겁다. 복도 계단 역시 화염에 휩싸여 문 밖 탈출이 완전히 불가능하다.",
+            steps: [
+                {
+                    text: "[1단계] 밖으로 나가는 모든 길이 완벽히 차단되었다. 절대 절명의 순간, 어디로 가야 할까?",
+                    options: [
+                        { text: "1⃣ 연기를 마시더라도 문을 부수고 계단으로 뛰어내린다", isCorrect: false, feedback: "화염과 가스로 가득 찬 계단실 진입은 곧장 질식사로 이어집니다. 절대 밖으로 나가선 안 됩니다." },
+                        { text: "2⃣ 화류 유입이 가장 적고 창문이 있는 안전한 방이나 베란다 대피 공간으로 피신한다", isCorrect: true, feedback: "정답! 외부 탈출 차단 시 내부에서 가장 안전한 최후의 보루(방, 베란다)를 찾아야 합니다." }
+                    ]
+                },
+                {
+                    text: "[2단계] 창문이 있는 안방으로 피신해 문을 걸어 잠갔다. 문틈으로 연기가 스멀스멀 새어 들어온다.",
+                    options: [
+                        { text: "1⃣ 방에 있는 옷, 이불, 수건에 물을 듬뿍 적셔 문틈과 환기구를 빈틈없이 메운다", isCorrect: true, feedback: "완벽합니다! 유독가스 침투를 막는 틈새 밀봉 작업이 내부 고립 시 생존 시간을 몇 배로 늘려줍니다." },
+                        { text: "2⃣ 연기가 나가도록 방문과 베란다 창문을 모두 활짝 열어둔다", isCorrect: false, feedback: "방문을 열면 거실의 치명적인 화염과 연기가 방 안으로 폭발하듯 들이닥치게 됩니다." }
+                    ]
+                },
+                {
+                    text: "[3단계] 문틈을 다 막았다. 이제 창문 밖으로 구조 요청을 해야 한다.",
+                    options: [
+                        { text: "1⃣ 119에 전화를 걸어 내 위치(00아파트 0동 0호 안방 고립)와 현재 연기 흡입 상태를 상세히 알린다", isCorrect: true, feedback: "그렇습니다! 소방관들이 진입할 때 특정 위치를 정확히 알고 있으면 수색 시간이 획기적으로 줄어듭니다." },
+                        { text: "2⃣ 알아서 구하러 올 때까지 소리를 지르며 베란다 밖으로 뛰어내릴 준비를 한다", isCorrect: false, feedback: "충동적인 투신은 치명적인 결과를 초래합니다. 침착하게 구조대에게 정확한 좌표를 찍어주어야 합니다." }
+                    ]
+                },
+                {
+                    text: "[4단계] 119 신고를 마쳤다. 그런데 안방까지 연기가 조금씩 차오르기 시작해 호흡이 곤란해진다. 방 안에서의 자세는?",
+                    options: [
+                        { text: "1⃣ 맑은 공기를 찾아 침대 위나 높은 곳으로 올라가 서 있는다", isCorrect: false, feedback: "뜨거운 열기와 독가스는 천장부터 쌓여 내려옵니다. 위로 올라갈수록 유독가스를 더 빨리 마시게 됩니다." },
+                        { text: "2⃣ 바닥에 최대한 바짝 엎드려 젖은 천으로 코를 막고 호흡을 짧고 낮게 유지한다", isCorrect: true, feedback: "매우 잘하고 있습니다! 바닥 쪽의 희박한 산소층을 이용해 최대한 버텨야 합니다." }
+                    ]
+                },
+                {
+                    text: "[5단계] 창밖을 보니 소방차가 도착했다. 소방관들에게 내 위치를 시각적으로 알려야 한다.",
+                    options: [
+                        { text: "1⃣ 창문을 살짝만 열어 하얀 옷이나 스마트폰 라이트를 크게 흔들며 신호를 보낸다", isCorrect: true, feedback: "딩동댕! 소방관들의 시선이 내 창문으로 꽂히게 유도하는 훌륭한 시각적 조난 신호입니다." },
+                        { text: "2⃣ 연기가 빠져나가도록 창문을 활짝 열고 아래를 향해 계속 고함을 친다", isCorrect: false, feedback: "창문을 너무 크게 열면 하부에서 올라오는 연기가 역류해 방 안으로 들이닥칠 위험이 있습니다." }
+                    ]
+                },
+                {
+                    text: "[6단계] 소방관이 굴절 사다리차를 타고 내 방 창문 앞까지 접근했다. 안전 고리가 내려온다.",
+                    options: [
+                        { text: "1⃣ 무서우니 사다리차 난간을 거부하고 소방관의 목을 강하게 껴안는다", isCorrect: false, feedback: "소방관의 신체를 과도하게 붙잡으면 동반 추락의 위험이 있습니다. 지시하는 장비에 몸을 맡겨야 합니다." },
+                        { text: "2⃣ 소방관의 안내에 따라 차분하게 구조 로프나 사다리 바스켓에 몸을 싣는다", isCorrect: true, feedback: "안전합니다! 구조 요원의 지시에 일사불란하게 응하는 것이 공중 구조의 핵심입니다." }
+                    ]
+                },
+                {
+                    text: "[7단계] 지상으로 무사히 내려왔다. 구급대원이 다가와 상태를 묻는다.",
+                    options: [
+                        { text: "1⃣ 겉보기에 멀쩡하므로 병원 진료를 거부하고 PC방으로 놀러 간다", isCorrect: false, feedback: "화재 연기는 지연성 흡입 손상을 유발하여 몇 시간 뒤 호흡 곤란을 일으킬 수 있으므로 무조건 검진을 받아야 합니다." },
+                        { text: "2⃣ 구급대원의 안내에 따라 연기 흡입 검사 및 병원 이송 검진을 조용히 받는다", isCorrect: true, feedback: "축하합니다! 대피 불가능이라는 가장 최악의 조난 상황 속에서 완벽한 수칙 이행으로 기적적으로 생존하셨습니다! 미션 컴플리트!" }
+                    ]
+                }
+            ]
+        }
+    };
+
+    function showMainMenu() {
+        container.className = '';
+        let html = `
+            <div class="badge">SAFETY SIMULATOR</div>
+            <h2>🚨 화재 탈출 실전 미션 🚨</h2>
+            <p class="situation-text" style="text-align: center;">각 미션은 5~7단계의 선택지로 구성되어 있습니다.<br>살아남기위한 최선의 선택지를 골라보세요!</p>
+            <div class="btn-grid">
+        `;
+        
+        for (let id in missions) {
+            html += `<button class="menu-btn" onclick="startMission(${id})">${missions[id].title}</button>`;
+        }
+        
+        html += `</div>`;
+        contentArea.innerHTML = html;
+    }
+
+    function startMission(id) {
+        currentMission = missions[id];
+        currentStep = 0;
+        showSituation();
+    }
+
+    function showSituation() {
+        container.className = '';
+        contentArea.innerHTML = `
+            <div class="badge" style="background:var(--accent-orange); color:#000;">STORY OPENING</div>
+            <h2>${currentMission.title}</h2>
+            <div class="situation-text" style="font-size:1.2rem; border-left:4px solid var(--primary-red); padding-left:15px;">${currentMission.situation}</div>
+            <div class="btn-grid">
+                <button class="action-btn" onclick="showStep()">시뮬레이션 시작하기 ▶</button>
+            </div>
+        `;
+    }
+
+    function showStep() {
+        container.className = '';
+        const stepData = currentMission.steps[currentStep];
+        
+        let html = `
+            <div class="badge" style="background:#4a90e2;">STEP ${currentStep + 1} / ${currentMission.steps.length}</div>
+            <h2>${stepData.text}</h2>
+            <div class="btn-grid">
+        `;
+        
+        stepData.options.forEach((option, index) => {
+            html += `<button onclick="handleSelect(${index})">${option.text}</button>`;
+        });
+        
+        html += `</div>`;
+        contentArea.innerHTML = html;
+    }
+
+    function handleSelect(optionIndex) {
+        const selectedOption = currentMission.steps[currentStep].options[optionIndex];
+        
+        if (selectedOption.isCorrect) {
+            const isLastStep = currentStep === currentMission.steps.length - 1;
+            container.classList.add('state-success');
+            
+            contentArea.innerHTML = `
+                <span class="status-title" style="color:var(--success-green)">✔ 올바른 판단</span>
+                <div class="feedback-text">${selectedOption.feedback}</div>
+                <div class="btn-grid">
+                    ${isLastStep 
+                        ? `<button class="action-btn" onclick="showMainMenu()">미션 클리어! 메인 화면으로</button>` 
+                        : `<button class="action-btn" onclick="nextStep()">다음 단계로 이동 ▶</button>`
+                    }
+                </div>
+            `;
+        } else {
+            container.classList.add('state-fail');
+            contentArea.innerHTML = `
+                <span class="status-title" style="color:var(--primary-red)">❌ 잘못된 판단 (위기 발생)</span>
+                <div class="feedback-text">${selectedOption.feedback}</div>
+                <div class="btn-grid">
+                    <button class="action-btn" style="background:var(--primary-red); color:#fff;" onclick="showStep()">이전 단계로 돌아가 다시 고르기</button>
+                </div>
+            `;
+        }
+    }
+
+    function nextStep() {
+        currentStep++;
+        showStep();
+    }
+
+    showMainMenu();
+</script>
+
+</body>
+</html>
